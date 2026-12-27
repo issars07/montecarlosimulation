@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project Duration Monte Carlo Simulation</title>
+  <style>
+    :root {
+      --ink: #0f172a;
+      --ink-2: #334155;
+      --muted: #64748b;
+      --faint: #94a3b8;
+      --line: #e2e8f0;
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --accent: #4f46e5;
+      --accent-dark: #4338ca;
+      --accent-soft: #eef2ff;
+      --crit: #dc2626;
+      --warn-bg: #fef2f2;
+      --warn: #b91c1c;
+      --green: #16a34a;
+      --green-dark: #15803d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px 56px; }
+
+    /* ---------- Header ---------- */
+    .hero {
+      background: linear-gradient(135deg, #4338ca 0%, #6366f1 55%, #8b5cf6 100%);
+      color: #fff; padding: 28px 0 70px; margin-bottom: -46px;
+    }
+    .hero-inner { max-width: 1180px; margin: 0 auto; padding: 0 16px; display: flex; gap: 22px; align-items: center; }
+    .hero h1 { font-size: 28px; margin: 0; letter-spacing: -0.01em; }
+    .hero p { margin: 4px 0 0; opacity: 0.88; font-size: 15px; }
+    .hero-icon { flex: none; width: 62px; height: 62px; border-radius: 16px; background: rgba(255,255,255,0.16); display: grid; place-items: center; }
+    .flow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .flow span { background: rgba(255,255,255,0.16); border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; }
+    .flow b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #fff; color: var(--accent); font-size: 11px; margin-right: 6px; }
+
+    /* ---------- Cards ---------- */
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+      padding: 20px 22px; margin-bottom: 20px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+      position: relative;
+    }
+    .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .card-head h2 { font-size: 18px; margin: 0; }
+    .badge-num {
+      flex: none; width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: #fff;
+      display: grid; place-items: center; font-weight: 800; font-size: 14px;
+    }
+    .card-head .meta { margin-left: auto; color: var(--muted); font-size: 13px; font-weight: 600; }
+
+    /* Info tooltip */
+    .tip {
+      display: inline-grid; place-items: center; width: 19px; height: 19px; border-radius: 50%;
+      background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 800;
+      cursor: help; position: relative; flex: none;
+    }
+    .tip:hover::after, .tip:focus::after {
+      content: attr(data-tip); position: absolute; left: 50%; top: 135%; transform: translateX(-50%);
+      width: 270px; background: var(--ink); color: #fff; font-weight: 500; font-size: 12.5px; line-height: 1.45;
+      padding: 9px 11px; border-radius: 9px; z-index: 30; text-align: left; white-space: normal;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+    }
+
+    /* ---------- Controls ---------- */
+    .row { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; }
+    .ctl-label { font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+    .stepper { display: inline-flex; align-items: center; border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden; background: #fff; }
+    .stepper button { border: 0; border-radius: 0; width: 40px; height: 42px; font-size: 20px; font-weight: 700; color: var(--accent); background: #fff; padding: 0; }
+    .stepper button:hover { background: var(--accent-soft); }
+    .stepper .val { min-width: 54px; text-align: center; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .seg { display: inline-flex; background: #eef1f6; border-radius: 12px; padding: 4px; gap: 2px; flex-wrap: wrap; }
+    .seg button { border: 0; background: transparent; padding: 8px 14px; border-radius: 9px; font-weight: 700; color: var(--muted); font-size: 14px; }
+    .seg button:hover { background: rgba(255,255,255,0.6); }
+    .seg button.on { background: #fff; color: var(--accent); box-shadow: 0 1px 3px rgba(15,23,42,0.15); }
+    .seg button:disabled { cursor: not-allowed; opacity: 0.6; }
+
+    input[type="number"], input[type="text"], select {
+      font: inherit; font-size: 14px; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 8px;
+      background: #fff; color: var(--ink); min-width: 0;
+    }
+    input:focus, select:focus { outline: 2px solid #c7d2fe; border-color: var(--accent); }
+    input.bad { border-color: var(--crit); background: var(--warn-bg); }
+    button {
+      font: inherit; font-size: 14px; font-weight: 600; border-radius: 10px; padding: 8px 14px;
+      border: 1px solid #cbd5e1; background: #fff; color: var(--ink-2); cursor: pointer;
+    }
+    button:hover { background: #f1f5f9; }
+    .btn-icon { display: inline-flex; align-items: center; gap: 7px; }
+    .run-btn {
+      display: inline-flex; align-items: center; gap: 10px; background: var(--accent); border-color: var(--accent);
+      color: #fff; font-size: 17px; font-weight: 800; padding: 13px 26px; border-radius: 14px;
+      box-shadow: 0 6px 16px rgba(79, 70, 229, 0.35);
+    }
+    .run-btn:hover { background: var(--accent-dark); }
+    .run-btn:disabled { opacity: 0.6; cursor: wait; }
+    .link-btn { border: 0; background: none; color: var(--accent); font-weight: 700; padding: 6px 8px; }
+    .link-btn:hover { background: var(--accent-soft); }
+    details.adv summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 700; }
+    details.adv[open] summary { margin-bottom: 8px; }
+
+    /* ---------- Activity table ---------- */
+    .table-scroll { overflow-x: auto; }
+    table.acts { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 880px; }
+    table.acts th {
+      text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--faint); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; font-weight: 800;
+    }
+    table.acts td { padding: 10px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    table.acts tr:last-child td { border-bottom: 0; }
+    .act-id {
+      width: 34px; height: 34px; border-radius: 10px; color: #fff;
+      display: grid; place-items: center; font-weight: 800; font-size: 15px;
+    }
+    .name-input { width: 150px; font-weight: 600; }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; max-width: 230px; }
+    .chip {
+      min-width: 28px; padding: 3px 8px; font-size: 12px; font-weight: 800; border-radius: 999px; border: 1px solid #cbd5e1;
+      background: #fff; color: var(--muted);
+    }
+    .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .chip.on:hover { background: var(--accent-dark); }
+    .chip.implied { border-style: dashed; border-color: #a5b4fc; color: #818cf8; background: #f5f7ff; cursor: help; }
+    .chip.blocked { color: #cbd5e1; border-color: #e2e8f0; background: #f8fafc; text-decoration: line-through; cursor: not-allowed; }
+    .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--muted); margin: 10px 0 0; align-items: center; }
+    .legend .chip { pointer-events: none; margin-right: 4px; }
+    .params { display: flex; gap: 8px; flex-wrap: wrap; }
+    .params label { display: flex; flex-direction: column; font-size: 10.5px; color: var(--faint); font-weight: 700; gap: 2px; text-transform: uppercase; letter-spacing: 0.03em; }
+    .params input { width: 78px; }
+    .shape-cell { white-space: nowrap; }
+    .shape-cell svg { display: block; }
+    .shape-mean { font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .shape-mean b { color: var(--ink); }
+    .err-text { color: var(--warn); font-size: 12px; margin-top: 4px; }
+    .msg { margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 14px; display: none; }
+    .msg.show { display: block; }
+    .msg.error { background: var(--warn-bg); color: var(--warn); border: 1px solid #fecaca; }
+    .msg.info { background: var(--accent-soft); color: var(--accent-dark); border: 1px solid #c7d2fe; }
+
+    .net-box { margin-top: 16px; border-radius: 14px; padding: 12px; overflow-x: auto; background: #f8fafc; border: 1px solid #eef1f6; }
+    .net-title { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 800; color: var(--faint); text-transform: uppercase; letter-spacing: 0.06em; margin: 0 4px 6px; }
+
+    /* ---------- Results ---------- */
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .kpi { border-radius: 14px; padding: 14px 16px; background: #f8fafc; border: 1px solid #eef1f6; }
+    .kpi .k { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi .k i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+    .kpi .v { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; margin-top: 2px; }
+    .kpi .v small { font-size: 14px; font-weight: 700; color: var(--faint); margin-left: 3px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 16px; }
+    .more-toggle { display: inline-flex; align-items: center; gap: 7px; margin: 12px 0 14px; font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer; user-select: none; }
+    .more-toggle input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+    .pill { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 13px; color: var(--muted); font-weight: 600; }
+    .pill b { color: var(--ink); font-variant-numeric: tabular-nums; margin-left: 4px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 8px; }
+    .toolbar .spacer { flex: 1; }
+    .toolbar label.small { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+    .chart-box { border-radius: 14px; background: #fff; border: 1px solid #eef1f6; padding: 6px; }
+    #histogram { width: 100%; height: auto; display: block; touch-action: none; user-select: none; }
+    .marker-handle { cursor: ew-resize; outline: none; }
+    .marker-handle:focus .tag { stroke: #0f172a; stroke-width: 2; }
+    /* Interval: Minimum box | green probability | Maximum box */
+    .prob-panel { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 12px; margin-top: 12px; align-items: stretch; }
+    .bound { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: #fff; }
+    .bound label { display: block; font-size: 12px; font-weight: 800; color: var(--green-dark); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+    .bound input { width: 100%; font-size: 22px; font-weight: 800; padding: 8px 10px; border: 2px solid #bbf7d0; border-radius: 10px; font-variant-numeric: tabular-nums; }
+    .bound input:focus { outline: 3px solid #bbf7d0; border-color: var(--green); }
+    .bound input::placeholder { font-size: 14px; font-weight: 600; color: #94a3b8; }
+    .bound .side { font-size: 12.5px; color: var(--muted); margin-top: 6px; font-weight: 600; }
+    .bound .side b { color: var(--ink); font-variant-numeric: tabular-nums; }
+    .prob-main { border-radius: 14px; padding: 14px 16px; background: var(--green); color: #fff; text-align: center; display: flex; flex-direction: column; justify-content: center; }
+    .prob-main .k { font-size: 13.5px; font-weight: 700; color: rgba(255,255,255,0.9); }
+    .prob-main .v { font-size: 44px; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .prob-main .hint2 { font-size: 13px; color: rgba(255,255,255,0.9); margin-top: 2px; }
+    .prob-main.empty { background: #f0fdf4; color: var(--green-dark); border: 2px dashed #86efac; }
+    .prob-main.empty .k, .prob-main.empty .hint2 { color: var(--green-dark); }
+    /* Parked markers blink until the student moves them */
+    @keyframes markerBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+    .marker-handle.parked .grip { animation: markerBlink 1s ease-in-out infinite; }
+    .marker-handle.parked .placed-only { display: none; }
+    .insight { display: flex; gap: 14px; align-items: center; margin-top: 18px; padding: 14px 16px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 14px; }
+    .insight .ic { flex: none; width: 40px; height: 40px; border-radius: 12px; background: #fde68a; display: grid; place-items: center; }
+    .insight .txt { font-size: 14px; color: #78350f; }
+    .insight .compare { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 15px; font-weight: 700; color: #451a03; margin-bottom: 2px; }
+    .seed-note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+    .dim { opacity: 0.35; transition: opacity 0.3s; }
+
+    @media (max-width: 760px) {
+      .kpis { grid-template-columns: repeat(2, 1fr); }
+      .prob-panel { grid-template-columns: 1fr 1fr; }
+      .prob-main { grid-column: 1 / -1; order: -1; }
+      .hero h1 { font-size: 22px; }
+      .hero-icon { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-icon" aria-hidden="true">
+      <svg width="38" height="38" viewBox="0 0 38 38">
+        <rect x="3" y="24" width="5" height="11" rx="1.5" fill="#fff" opacity="0.6"/>
+        <rect x="10" y="14" width="5" height="21" rx="1.5" fill="#fff" opacity="0.8"/>
+        <rect x="17" y="5" width="5" height="30" rx="1.5" fill="#fff"/>
+        <rect x="24" y="12" width="5" height="23" rx="1.5" fill="#fff" opacity="0.8"/>
+        <rect x="31" y="22" width="5" height="13" rx="1.5" fill="#fff" opacity="0.6"/>
+      </svg>
+    </div>
+    <div>
+      <h1>Project Duration Monte Carlo Simulation</h1>
+      <p>Uncertain activity times &rarr; uncertain project time. Simulate it thousands of times.</p>
+      <div class="flow">
+        <span><b>1</b>Set up</span>
+        <span><b>2</b>Connect activities</span>
+        <span><b>3</b>Describe durations</span>
+        <span><b>4</b>Simulate &amp; analyze</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- STEP 1 -->
+  <section class="card">
+    <div class="card-head">
+      <span class="badge-num">1</span>
+      <h2>Project setup</h2>
+    </div>
+    <div class="row">
+      <div>
+        <div class="ctl-label">Activities</div>
+        <div class="stepper">
+          <button id="countMinus" aria-label="Fewer activities">&minus;</button>
+          <div class="val" id="countVal">4</div>
+          <button id="countPlus" aria-label="More activities">+</button>
+        </div>
+      </div>
+      <div>
+        <div class="ctl-label">Time unit</div>
+        <div class="seg" id="unitSeg">
+          <button data-unit="hours">Hours</button>
+          <button data-unit="days">Days</button>
+          <button data-unit="weeks" class="on">Weeks</button>
+          <button data-unit="months">Months</button>
+        </div>
+      </div>
+      <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+        <button id="loadExample" class="btn-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          Example project
+        </button>
+        <button id="clearPreds" class="btn-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          Clear links
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEPS 2 & 3 -->
+  <section class="card">
+    <div class="card-head">
+      <span class="badge-num">2</span><span class="badge-num">3</span>
+      <h2>Activities, order &amp; durations</h2>
+      <span class="tip" tabindex="0" data-tip="Starts after: click the activities that must be finished before this one can start. List only immediate predecessors: if C follows B and B follows A, C already follows A.">?</span>
+      <span class="tip" tabindex="0" data-tip="Pick a distribution for each activity's duration and enter its parameters. The small chart shows its shape. For Normal, negative draws are redrawn, since a duration can't be negative.">i</span>
+    </div>
+    <div class="table-scroll">
+      <table class="acts">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Activity</th>
+            <th>Starts after</th>
+            <th>Distribution</th>
+            <th>Parameters</th>
+            <th>Shape</th>
+          </tr>
+        </thead>
+        <tbody id="actBody"></tbody>
+      </table>
+    </div>
+    <div class="legend">
+      <span><span class="chip on">A</span>immediate predecessor</span>
+      <span><span class="chip implied">A</span>already implied</span>
+      <span><span class="chip blocked">A</span>would create a loop</span>
+    </div>
+    <div id="tableMsg" class="msg"></div>
+
+    <div class="net-box">
+      <div class="net-title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="5" cy="12" r="3"/><circle cx="19" cy="6" r="3"/><circle cx="19" cy="18" r="3"/><path d="M8 11l8-4M8 13l8 4"/></svg>
+        Project network
+      </div>
+      <svg id="network" role="img" aria-label="Project network diagram"></svg>
+    </div>
+  </section>
+
+  <!-- STEP 4 -->
+  <section class="card">
+    <div class="card-head">
+      <span class="badge-num">4</span>
+      <h2>Simulate</h2>
+      <span class="tip" tabindex="0" data-tip="Each trial draws a random duration for every activity, then finds when the whole project finishes (the longest path through the network). More trials give a smoother, more reliable picture.">i</span>
+    </div>
+    <div class="row">
+      <div>
+        <div class="ctl-label">Number of trials</div>
+        <div class="seg" id="trialSeg">
+          <button data-n="100">100</button>
+          <button data-n="1000">1K</button>
+          <button data-n="5000">5K</button>
+          <button data-n="10000" class="on">10K</button>
+          <button data-n="50000">50K</button>
+          <button data-n="100000">100K</button>
+        </div>
+      </div>
+      <button id="runBtn" class="run-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>
+        Run simulation
+      </button>
+      <button id="skipBtn" class="link-btn hidden">Skip animation &raquo;</button>
+    </div>
+    <details class="adv" style="margin-top:14px">
+      <summary>Advanced: random seed</summary>
+      <div class="row" style="gap:10px">
+        <input type="text" id="seed" placeholder="e.g. 2026" style="width:150px" aria-label="Random seed" />
+        <span class="muted" style="font-size:13px">Same seed + same project = same results for everyone.</span>
+      </div>
+    </details>
+    <div id="runMsg" class="msg"></div>
+    <div id="seedNote" class="seed-note"></div>
+  </section>
+
+  <!-- RESULTS -->
+  <section class="card hidden" id="results">
+    <div class="card-head">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4f46e5" stroke-width="2.2" stroke-linecap="round"><path d="M3 3v18h18"/><path d="M7 15v3M11 10v8M15 6v12M19 12v6"/></svg>
+      <h2>Project duration</h2>
+      <span class="meta" id="resultsMeta"></span>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="k"><i style="background:#4f46e5"></i>Mean</div><div class="v" id="kMean">–</div></div>
+      <div class="kpi"><div class="k"><i style="background:#0ea5e9"></i>Median</div><div class="v" id="kMedian">–</div></div>
+      <div class="kpi"><div class="k"><i style="background:#10b981"></i>Std. dev.</div><div class="v" id="kSd">–</div></div>
+      <div class="kpi"><div class="k"><i style="background:#f59e0b"></i>Range</div><div class="v" id="kRange">–</div></div>
+    </div>
+    <label class="more-toggle"><input type="checkbox" id="moreToggle" /> More statistics</label>
+    <div class="pills hidden" id="pills"></div>
+
+    <div class="toolbar">
+      <span class="spacer"></span>
+      <label class="small">Bins
+        <select id="binSelect">
+          <option value="auto" selected>Auto</option>
+          <option value="15">15</option>
+          <option value="25">25</option>
+          <option value="40">40</option>
+          <option value="60">60</option>
+        </select>
+      </label>
+      <label class="small"><input type="checkbox" id="cdfToggle" checked /> Cumulative %</label>
+    </div>
+    <div class="chart-box">
+      <svg id="histogram" viewBox="0 0 860 430" role="img" aria-label="Histogram of simulated project durations"></svg>
+    </div>
+
+    <div class="prob-panel" id="probPanel">
+      <div class="bound">
+        <label for="minInput">Minimum</label>
+        <input type="number" id="minInput" step="0.1" placeholder="drag or type" />
+        <div class="side" id="belowText">Below minimum: <b>–</b></div>
+      </div>
+      <div class="prob-main empty" id="probMain">
+        <div class="k" id="pBetweenLabel">Probability in your interval</div>
+        <div class="v" id="pBetween">–</div>
+        <div class="hint2" id="probHint">Drag the blinking green markers onto the scale, or type a Minimum and Maximum.</div>
+      </div>
+      <div class="bound">
+        <label for="maxInput">Maximum</label>
+        <input type="number" id="maxInput" step="0.1" placeholder="drag or type" />
+        <div class="side" id="aboveText">Above maximum: <b>–</b></div>
+      </div>
+    </div>
+
+    <div class="insight" id="insight">
+      <div class="ic" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#92400e" stroke-width="2.2" stroke-linecap="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>
+      </div>
+      <div class="txt" id="insightText"></div>
+    </div>
+
+  </section>
+</div>
+
+<script>
+/* =========================================================
+   Distributions
+   ========================================================= */
+const DIST = {
+  normal: {
+    label: 'Normal',
+    params: [['mean', 'Mean'], ['sd', 'Std. dev.']],
+    mean: p => p.mean,
+    validate: p => !(p.sd > 0) ? 'SD must be greater than 0.' : !(p.mean > 0) ? 'Mean must be greater than 0.' : null
+  },
+  exponential: {
+    label: 'Exponential',
+    params: [['mean', 'Mean']],
+    mean: p => p.mean,
+    validate: p => !(p.mean > 0) ? 'Mean must be greater than 0.' : null
+  },
+  uniform: {
+    label: 'Continuous Uniform',
+    params: [['min', 'Min'], ['max', 'Max']],
+    mean: p => (p.min + p.max) / 2,
+    validate: p => !(p.min >= 0) ? 'Min cannot be negative.' : !(p.max > p.min) ? 'Max must be greater than Min.' : null
+  },
+  triangular: {
+    label: 'Triangle',
+    params: [['min', 'Min'], ['mode', 'Most likely'], ['max', 'Max']],
+    mean: p => (p.min + p.mode + p.max) / 3,
+    validate: p => !(p.min >= 0) ? 'Min cannot be negative.'
+      : !(p.max > p.min) ? 'Max must be greater than Min.'
+      : !(p.mode >= p.min && p.mode <= p.max) ? 'Most likely must be between Min and Max.' : null
+  }
+};
+
+// Seeded random number generator (mulberry32) so results can be reproduced with a seed
+function makeRng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function sample(dist, p, rng) {
+  switch (dist) {
+    case 'normal': {
+      for (let tries = 0; tries < 50; tries++) {
+        const u1 = 1 - rng(), u2 = rng();
+        const x = p.mean + p.sd * Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+        if (x >= 0) return x;   // durations can't be negative: redraw
+      }
+      return 0;
+    }
+    case 'exponential':
+      return -p.mean * Math.log(1 - rng());
+    case 'uniform':
+      return p.min + (p.max - p.min) * rng();
+    case 'triangular': {
+      const u = rng(), a = p.min, c = p.mode, b = p.max;
+      return u < (c - a) / (b - a) ? a + Math.sqrt(u * (b - a) * (c - a))
+                                   : b - Math.sqrt((1 - u) * (b - a) * (b - c));
+    }
+  }
+  return 0;
+}
+
+// Density, used only to draw the small shape previews
+function pdf(dist, p, x) {
+  switch (dist) {
+    case 'normal': return Math.exp(-0.5 * ((x - p.mean) / p.sd) ** 2);
+    case 'exponential': return x < 0 ? 0 : Math.exp(-x / p.mean);
+    case 'uniform': return (x >= p.min && x <= p.max) ? 1 : 0;
+    case 'triangular':
+      if (x < p.min || x > p.max) return 0;
+      if (x < p.mode) return (x - p.min) / Math.max(1e-9, p.mode - p.min);
+      if (x > p.mode) return (p.max - x) / Math.max(1e-9, p.max - p.mode);
+      return 1;
+  }
+  return 0;
+}
+
+/* =========================================================
+   State
+   ========================================================= */
+const LETTERS = 'ABCDEFGHIJKLMNO'.split('');
+const COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6', '#14b8a6', '#f97316',
+                '#84cc16', '#06b6d4', '#e11d48', '#a855f7', '#22c55e', '#eab308', '#3b82f6'];
+const colorOf = i => COLORS[i % COLORS.length];
+
+function exampleProject() {
+  return [
+    { name: 'Design',         preds: [],         dist: 'triangular',  p: { min: 2, mode: 4, max: 8 } },
+    { name: 'Build product',  preds: ['A'],      dist: 'normal',      p: { mean: 6, sd: 1.5 } },
+    { name: 'Marketing plan', preds: ['A'],      dist: 'exponential', p: { mean: 4 } },
+    { name: 'Launch',         preds: ['B', 'C'], dist: 'uniform',     p: { min: 1, max: 3 } }
+  ].map((a, i) => ({ id: LETTERS[i], ...a }));
+}
+
+const state = {
+  unit: 'weeks',
+  trials: 10000,
+  activities: exampleProject(),
+  results: null,
+  layout: null,
+  anim: null,
+  a: null,
+  b: null
+};
+
+/* =========================================================
+   Helpers
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (x, d = 2) => (x === null || x === undefined || Number.isNaN(x) || !Number.isFinite(x)) ? '–' : Number(x).toFixed(d);
+const pct = x => (x * 100).toFixed(1) + '%';
+const round1 = x => Math.round(x * 10) / 10;
+
+function niceStep(raw) {
+  if (!(raw > 0)) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const f = raw / p;
+  return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
+}
+
+// Default parameters when switching distribution, keeping roughly the same mean
+function defaultParams(dist, m) {
+  m = m > 0 ? m : 4;
+  switch (dist) {
+    case 'normal': return { mean: round1(m), sd: round1(Math.max(0.1, m * 0.2)) };
+    case 'exponential': return { mean: round1(m) };
+    case 'uniform': return { min: round1(m * 0.7), max: round1(m * 1.3) };
+    case 'triangular': return { min: round1(m * 0.7), mode: round1(m), max: round1(m * 1.5) };
+  }
+}
+
+const activityMean = a => DIST[a.dist].mean(a.p);
+const activityError = a => DIST[a.dist].validate(a.p);
+
+function showMsg(id, kind, text) { const el = $(id); el.className = 'msg show ' + kind; el.textContent = text; }
+function hideMsg(id) { const el = $(id); el.className = 'msg'; el.textContent = ''; }
+
+/* ---------- Graph helpers ---------- */
+function indexMap() { const m = {}; state.activities.forEach((a, i) => m[a.id] = i); return m; }
+function successorsOf(id) { return state.activities.filter(a => a.preds.includes(id)).map(a => a.id); }
+
+// All activities that must finish before `id` (directly or through other activities)
+function ancestorsOf(id) {
+  const byId = {}; state.activities.forEach(a => byId[a.id] = a);
+  const seen = new Set(), stack = [...(byId[id] ? byId[id].preds : [])];
+  while (stack.length) {
+    const cur = stack.pop();
+    if (seen.has(cur)) continue;
+    seen.add(cur);
+    if (byId[cur]) byId[cur].preds.forEach(p => stack.push(p));
+  }
+  return seen;
+}
+
+// Is `pred` required before `target` through some OTHER immediate predecessor? Returns the chain or null.
+function indirectPath(target, pred) {
+  const byId = {}; state.activities.forEach(a => byId[a.id] = a);
+  const t = byId[target];
+  if (!t) return null;
+  for (const q of t.preds) {
+    if (q === pred || !ancestorsOf(q).has(pred)) continue;
+    const chain = [target, q];
+    let cur = q;
+    while (cur !== pred) {
+      const next = byId[cur].preds.find(p => p === pred || ancestorsOf(p).has(pred));
+      chain.push(next);
+      cur = next;
+    }
+    return chain.reverse();
+  }
+  return null;
+}
+
+// Remove direct links already implied by other links. Returns the removed links.
+function removeRedundantLinks() {
+  const removed = [];
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const a of state.activities) {
+      for (const p of a.preds) {
+        const path = indirectPath(a.id, p);
+        if (path) {
+          a.preds = a.preds.filter(x => x !== p);
+          removed.push({ from: p, to: a.id, path });
+          changed = true;
+          break;
+        }
+      }
+    }
+  }
+  return removed;
+}
+
+// Would "pred must finish before target" create a loop?
+function createsCycle(target, pred) {
+  if (target === pred) return true;
+  const stack = [target], seen = new Set();
+  while (stack.length) {
+    const cur = stack.pop();
+    if (cur === pred) return true;
+    if (seen.has(cur)) continue;
+    seen.add(cur);
+    successorsOf(cur).forEach(s => stack.push(s));
+  }
+  return false;
+}
+
+function topoOrder() {
+  const idx = indexMap();
+  const n = state.activities.length;
+  const indeg = state.activities.map(a => a.preds.length);
+  const queue = [];
+  indeg.forEach((d, i) => { if (d === 0) queue.push(i); });
+  const order = [];
+  while (queue.length) {
+    const i = queue.shift();
+    order.push(i);
+    successorsOf(state.activities[i].id).forEach(sid => { if (--indeg[idx[sid]] === 0) queue.push(idx[sid]); });
+  }
+  return order.length === n ? order : null;
+}
+
+/* =========================================================
+   Step 1
+   ========================================================= */
+function setActivityCount(n) {
+  n = Math.max(1, Math.min(15, n));
+  const acts = state.activities;
+  while (acts.length < n) {
+    const i = acts.length;
+    acts.push({ id: LETTERS[i], name: 'Activity ' + LETTERS[i], preds: [], dist: 'triangular', p: { min: 2, mode: 4, max: 6 } });
+  }
+  if (acts.length > n) {
+    acts.length = n;
+    const keep = new Set(acts.map(a => a.id));
+    acts.forEach(a => { a.preds = a.preds.filter(p => keep.has(p)); });
+  }
+  $('countVal').textContent = n;
+  invalidateResults();
+  renderTable();
+}
+$('countMinus').onclick = () => setActivityCount(state.activities.length - 1);
+$('countPlus').onclick = () => setActivityCount(state.activities.length + 1);
+
+$('unitSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  state.unit = b.dataset.unit;
+  $('unitSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  renderTable();
+  if (state.results && !state.anim) renderResults();
+});
+$('loadExample').onclick = () => {
+  state.activities = exampleProject();
+  $('countVal').textContent = state.activities.length;
+  invalidateResults();
+  renderTable();
+  hideMsg('tableMsg');
+};
+$('clearPreds').onclick = () => {
+  state.activities.forEach(a => a.preds = []);
+  invalidateResults();
+  renderTable();
+};
+
+/* =========================================================
+   Steps 2 & 3: activity table
+   ========================================================= */
+function shapeSvg(a, color) {
+  const W = 116, H = 40;
+  if (activityError(a)) {
+    return `<svg width="${W}" height="${H}"><rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="8" fill="#fef2f2" stroke="#fecaca"/><text x="${W / 2}" y="${H / 2 + 4}" text-anchor="middle" font-size="11" fill="#b91c1c" font-weight="700">check values</text></svg>`;
+  }
+  const p = a.p;
+  let lo, hi;
+  switch (a.dist) {
+    case 'normal': lo = Math.max(0, p.mean - 3.5 * p.sd); hi = p.mean + 3.5 * p.sd; break;
+    case 'exponential': lo = 0; hi = 5 * p.mean; break;
+    case 'uniform': { const pad = (p.max - p.min) * 0.25; lo = Math.max(0, p.min - pad); hi = p.max + pad; break; }
+    case 'triangular': { const pad = (p.max - p.min) * 0.12; lo = Math.max(0, p.min - pad); hi = p.max + pad; break; }
+  }
+  const n = 60, xs = [], ys = [];
+  for (let k = 0; k <= n; k++) { const x = lo + (hi - lo) * k / n; xs.push(x); ys.push(pdf(a.dist, p, x)); }
+  const ymax = Math.max(...ys) || 1;
+  const px = x => 4 + (x - lo) / (hi - lo) * (W - 8);
+  const py = y => H - 5 - (y / ymax) * (H - 11);
+  let d = `M${px(xs[0])},${H - 5}`;
+  if (a.dist === 'uniform') {
+    d += ` L${px(p.min)},${H - 5} L${px(p.min)},${py(1)} L${px(p.max)},${py(1)} L${px(p.max)},${H - 5}`;
+  } else {
+    xs.forEach((x, k) => { d += ` L${px(x)},${py(ys[k])}`; });
+  }
+  d += ` L${px(xs[n])},${H - 5} Z`;
+  const m = activityMean(a);
+  return `<svg width="${W}" height="${H}" aria-hidden="true">
+      <line x1="4" x2="${W - 4}" y1="${H - 5}" y2="${H - 5}" stroke="#e2e8f0"/>
+      <path d="${d}" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="1.8" stroke-linejoin="round"/>
+      <line x1="${px(m)}" x2="${px(m)}" y1="4" y2="${H - 5}" stroke="${color}" stroke-dasharray="2 2"/>
+    </svg>`;
+}
+
+function renderTable() {
+  const body = $('actBody');
+  body.innerHTML = '';
+  state.activities.forEach((a, i) => {
+    const tr = document.createElement('tr');
+    const others = state.activities.filter(o => o.id !== a.id);
+    const ancestors = ancestorsOf(a.id);
+    const err = activityError(a);
+    const color = colorOf(i);
+    tr.innerHTML = `
+      <td><div class="act-id" style="background:${color}">${a.id}</div></td>
+      <td><input type="text" class="name-input" value="${esc(a.name)}" data-i="${i}" data-role="name" aria-label="Name of activity ${a.id}" /></td>
+      <td>
+        <div class="chips">
+          ${others.length ? others.map(o => {
+            let cls = '', title = `${a.id} starts after ${o.id}`;
+            if (a.preds.includes(o.id)) { cls = 'on'; title = `Click to remove: ${a.id} starts after ${o.id}`; }
+            else if (ancestors.has(o.id)) { cls = 'implied'; title = `Already implied: ${a.id} comes after ${o.id} through other activities`; }
+            else if (createsCycle(a.id, o.id)) { cls = 'blocked'; title = `Not allowed: ${o.id} already comes after ${a.id}`; }
+            return `<button type="button" class="chip ${cls}" data-i="${i}" data-pred="${o.id}" title="${esc(title)}">${o.id}</button>`;
+          }).join('') : '<span class="muted" style="font-size:12px">–</span>'}
+        </div>
+      </td>
+      <td>
+        <select data-i="${i}" data-role="dist" aria-label="Distribution of activity ${a.id}">
+          ${Object.entries(DIST).map(([k, d]) => `<option value="${k}" ${k === a.dist ? 'selected' : ''}>${d.label}</option>`).join('')}
+        </select>
+      </td>
+      <td>
+        <div class="params">
+          ${DIST[a.dist].params.map(([key, lab]) => `
+            <label>${lab}
+              <input type="number" step="0.1" value="${a.p[key]}" data-i="${i}" data-param="${key}" class="${err ? 'bad' : ''}" />
+            </label>`).join('')}
+        </div>
+        <div class="err-text" data-err="${i}">${err ? esc(err) : ''}</div>
+      </td>
+      <td class="shape-cell" data-shape="${i}">${shapeCell(a, i)}</td>
+    `;
+    body.appendChild(tr);
+  });
+  renderNetwork();
+  updateTableMsg();
+}
+
+function shapeCell(a, i) {
+  const err = activityError(a);
+  return `${shapeSvg(a, colorOf(i))}<div class="shape-mean">mean <b>${err ? '–' : fmt(activityMean(a), 2)}</b> ${state.unit}</div>`;
+}
+
+$('actBody').addEventListener('click', e => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  const a = state.activities[+chip.dataset.i];
+  const pred = chip.dataset.pred;
+  let note = null;
+  if (a.preds.includes(pred)) {
+    a.preds = a.preds.filter(p => p !== pred);
+  } else {
+    if (createsCycle(a.id, pred)) {
+      showMsg('tableMsg', 'error', `${a.id} can't start after ${pred}: ${pred} already comes after ${a.id}, so this would create a loop.`);
+      return;
+    }
+    if (ancestorsOf(a.id).has(pred)) {
+      a.preds.push(pred);
+      const path = indirectPath(a.id, pred);
+      a.preds = a.preds.filter(p => p !== pred);
+      showMsg('tableMsg', 'info', `No link needed: ${a.id} already comes after ${pred}${path ? ` (${path.join(' → ')})` : ''}.`);
+      return;
+    }
+    a.preds.push(pred);
+    a.preds.sort();
+    const removed = removeRedundantLinks();
+    if (removed.length) {
+      note = 'Removed ' + removed.map(r => `the direct link ${r.from} → ${r.to}, since ${r.path.join(' → ')} already covers it`).join('; ') + '.';
+    }
+  }
+  invalidateResults();
+  renderTable();
+  if (note) showMsg('tableMsg', 'info', note);
+});
+
+$('actBody').addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.role !== 'dist') return;
+  const a = state.activities[+t.dataset.i];
+  const m = activityError(a) ? 4 : activityMean(a);
+  a.dist = t.value;
+  a.p = defaultParams(a.dist, m);
+  invalidateResults();
+  renderTable();
+});
+
+$('actBody').addEventListener('input', e => {
+  const t = e.target;
+  const i = +t.dataset.i;
+  const a = state.activities[i];
+  if (!a) return;
+  if (t.dataset.role === 'name') { a.name = t.value; renderNetwork(); return; }
+  if (t.dataset.param) {
+    a.p[t.dataset.param] = parseFloat(t.value);
+    const err = activityError(a);
+    t.closest('td').querySelectorAll('input').forEach(inp => inp.classList.toggle('bad', !!err));
+    document.querySelector(`[data-err="${i}"]`).textContent = err || '';
+    document.querySelector(`[data-shape="${i}"]`).innerHTML = shapeCell(a, i);
+    invalidateResults();
+    renderNetwork();
+    updateTableMsg();
+  }
+});
+
+function updateTableMsg() {
+  const bad = state.activities.filter(a => activityError(a));
+  if (bad.length) showMsg('tableMsg', 'error', `Fix the values for activity ${bad.map(a => a.id).join(', ')} before running.`);
+  else hideMsg('tableMsg');
+}
+
+/* =========================================================
+   Network diagram (activity-on-node)
+   ========================================================= */
+function renderNetwork() {
+  const svg = $('network');
+  const acts = state.activities;
+  const order = topoOrder();
+  if (!order) { svg.innerHTML = ''; return; }
+  const idx = indexMap();
+
+  const level = new Array(acts.length).fill(0);
+  order.forEach(i => acts[i].preds.forEach(pid => { level[i] = Math.max(level[i], level[idx[pid]] + 1); }));
+  const cols = Math.max(...level) + 1;
+  const byCol = Array.from({ length: cols }, () => []);
+  acts.forEach((a, i) => byCol[level[i]].push(i));
+  const maxRows = Math.max(...byCol.map(c => c.length));
+
+  const NW = 162, NH = 58, GX = 70, GY = 20, PAD = 18, SE = 40; // SE: start/end circles space
+  const W = PAD * 2 + SE * 2 + cols * NW + (cols - 1) * GX + 40;
+  const H = Math.max(PAD * 2 + maxRows * NH + (maxRows - 1) * GY, 100);
+  const x0 = PAD + SE + 20;
+  const pos = [];
+  byCol.forEach((list, c) => {
+    const colH = list.length * NH + (list.length - 1) * GY;
+    const y0 = (H - colH) / 2;
+    list.forEach((i, r) => { pos[i] = { x: x0 + c * (NW + GX), y: y0 + r * (NH + GY) }; });
+  });
+
+  let html = `<defs><marker id="arr" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 z" fill="#94a3b8"/></marker></defs>`;
+  const curve = (x1, y1, x2, y2, extra = '') => {
+    const mx = (x1 + x2) / 2;
+    return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="#94a3b8" stroke-width="1.6" marker-end="url(#arr)" ${extra}/>`;
+  };
+
+  // Start and finish markers
+  const sx = PAD + 19, ex = W - PAD - 19, cy = H / 2;
+  html += `<circle cx="${sx}" cy="${cy}" r="19" fill="#10b981"/><text x="${sx}" y="${cy + 3.5}" font-size="9" font-weight="800" fill="#fff" text-anchor="middle">START</text>`;
+  html += `<circle cx="${ex}" cy="${cy}" r="19" fill="#0f172a"/><text x="${ex}" y="${cy + 3.5}" font-size="9" font-weight="800" fill="#fff" text-anchor="middle">END</text>`;
+  acts.forEach((a, i) => {
+    if (a.preds.length === 0) html += curve(sx + 19, cy, pos[i].x - 2, pos[i].y + NH / 2);
+    if (successorsOf(a.id).length === 0) html += curve(pos[i].x + NW, pos[i].y + NH / 2, ex - 21, cy);
+    a.preds.forEach(pid => {
+      const j = idx[pid];
+      html += curve(pos[j].x + NW, pos[j].y + NH / 2, pos[i].x - 2, pos[i].y + NH / 2);
+    });
+  });
+
+  acts.forEach((a, i) => {
+    const { x, y } = pos[i];
+    const color = colorOf(i);
+    const err = activityError(a);
+    const label = a.name.length > 17 ? a.name.slice(0, 16) + '…' : a.name;
+    const sub = err ? 'check values' : `${DIST[a.dist].label.replace('Continuous ', '')} · mean ${fmt(activityMean(a), 1)}`;
+    const stroke = '#e2e8f0';
+    html += `
+      <g>
+        <rect x="${x}" y="${y}" width="${NW}" height="${NH}" rx="11" fill="#fff" stroke="${stroke}" stroke-width="1.2"/>
+        <rect x="${x}" y="${y}" width="6" height="${NH}" rx="3" fill="${color}"/>
+        <text x="${x + 16}" y="${y + 23}" font-size="14" font-weight="900" fill="${color}">${a.id}</text>
+        <text x="${x + 32}" y="${y + 23}" font-size="12.5" font-weight="700" fill="#0f172a">${esc(label)}</text>
+        <text x="${x + 16}" y="${y + 43}" font-size="10.5" fill="${err ? '#b91c1c' : '#64748b'}">${esc(sub)}</text>
+      </g>`;
+  });
+
+  svg.setAttribute('viewBox', `0 -10 ${W} ${H + 10}`);
+  svg.setAttribute('width', W);
+  svg.setAttribute('height', H + 10);
+  svg.innerHTML = html;
+}
+
+/* =========================================================
+   Step 4: simulation
+   ========================================================= */
+$('trialSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || state.anim) return;
+  state.trials = parseInt(b.dataset.n, 10);
+  $('trialSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+});
+
+function invalidateResults() {
+  if (state.anim) { state.anim.cancelled = true; endAnimationUi(); }
+  if (!state.results) return;
+  state.results = null;
+  $('results').classList.add('hidden');
+  showMsg('runMsg', 'info', 'The project changed. Run the simulation again to update the results.');
+  $('seedNote').textContent = '';
+}
+
+$('runBtn').addEventListener('click', () => {
+  const bad = state.activities.filter(a => activityError(a));
+  if (bad.length) { showMsg('runMsg', 'error', `Fix the values for activity ${bad.map(a => a.id).join(', ')} first.`); return; }
+  const order = topoOrder();
+  if (!order) { showMsg('runMsg', 'error', 'The order of activities contains a loop.'); return; }
+
+  const seedText = $('seed').value.trim();
+  let seed;
+  if (seedText === '') seed = Math.floor(Math.random() * 1e9);
+  else { seed = 0; for (const ch of seedText) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0; }
+
+  state.results = simulate(order, state.trials, seed);
+  state.a = null; state.b = null;
+  hideMsg('runMsg');
+  $('seedNote').textContent = seedText === ''
+    ? `Seed ${seed} was used. Enter it under "Advanced" to reproduce these exact results.`
+    : `Seed "${seedText}" was used.`;
+  startAnimation();
+});
+
+$('skipBtn').addEventListener('click', () => { if (state.anim) state.anim.skip = true; });
+
+function simulate(order, trials, seed) {
+  const acts = state.activities;
+  const n = acts.length;
+  const idx = indexMap();
+  const preds = acts.map(a => a.preds.map(p => idx[p]));
+  const rng = makeRng(seed);
+
+  const T = new Float64Array(trials);
+  const ef = new Float64Array(n);
+
+  for (let t = 0; t < trials; t++) {
+    // Forward pass: earliest finish of each activity
+    let proj = 0;
+    for (const i of order) {
+      let es = 0;
+      for (const j of preds[i]) if (ef[j] > es) es = ef[j];
+      ef[i] = es + sample(acts[i].dist, acts[i].p, rng);
+      if (ef[i] > proj) proj = ef[i];
+    }
+    T[t] = proj;
+  }
+
+  // Plan based on average times
+  const efMean = new Float64Array(n);
+  let detProj = 0;
+  for (const i of order) {
+    let es = 0;
+    for (const j of preds[i]) if (efMean[j] > es) es = efMean[j];
+    efMean[i] = es + activityMean(acts[i]);
+    if (efMean[i] > detProj) detProj = efMean[i];
+  }
+
+  const sorted = Float64Array.from(T).sort();
+  const N = trials;
+  let sum = 0; for (let t = 0; t < N; t++) sum += T[t];
+  const mean = sum / N;
+  let ss = 0, s3 = 0;
+  for (let t = 0; t < N; t++) { const d = T[t] - mean; ss += d * d; s3 += d * d * d; }
+  const variance = N > 1 ? ss / (N - 1) : 0;
+  const sd = Math.sqrt(variance);
+  const skew = (N > 2 && sd > 0) ? (N / ((N - 1) * (N - 2))) * (s3 / Math.pow(sd, 3)) : 0;
+
+  return {
+    trials: N, seed, raw: T, sorted, mean, variance, sd, skew,
+    median: quantile(sorted, 0.5),
+    min: sorted[0], max: sorted[N - 1],
+    detProj,
+    acts: acts.map((a, i) => ({ id: a.id, name: a.name, mean: activityMean(a), color: colorOf(i) }))
+  };
+}
+
+// Percentile (same method as Excel's PERCENTILE.INC)
+function quantile(sorted, q) {
+  const n = sorted.length;
+  if (n === 0) return NaN;
+  const h = (n - 1) * q, lo = Math.floor(h), hi = Math.ceil(h);
+  return sorted[lo] + (h - lo) * (sorted[hi] - sorted[lo]);
+}
+
+// Share of trials with value < x (or <= x)
+function fractionBelow(sorted, x, inclusive) {
+  let lo = 0, hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (inclusive ? sorted[mid] <= x : sorted[mid] < x) lo = mid + 1; else hi = mid;
+  }
+  return lo / sorted.length;
+}
+
+/* =========================================================
+   Histogram
+   ========================================================= */
+const HW = 860, HH = 430, M = { l: 58, r: 62, t: 40, b: 84 };
+const GRIP_Y = HH - M.b + 42;   // marker grips sit just under the tick labels
+const PLOT_H = HH - M.t - M.b;
+const hx = v => M.l + (v - state.layout.lo) / (state.layout.hi - state.layout.lo) * (HW - M.l - M.r);
+const hxInv = px => state.layout.lo + (px - M.l) / (HW - M.l - M.r) * (state.layout.hi - state.layout.lo);
+const hy = v => M.t + PLOT_H - (v / state.layout.yMax) * PLOT_H;      // v = % of all trials
+const hyC = v => M.t + PLOT_H - (v / 100) * PLOT_H;                     // cumulative %
+
+// Axes, bins and y-scale are based on the full simulation, so the animation fills the final chart
+function computeLayout(r) {
+  // The axis ends at the 99.5th percentile so a few extreme trials don't squash the chart;
+  // those rare longer trials are counted in the last bar (labeled "+"). Statistics use all trials.
+  const top = quantile(r.sorted, 0.995);
+  const span = Math.max(top - r.min, 1e-6);
+  const step = niceStep(span / 8);
+  let lo = Math.floor(r.min / step) * step;
+  let hi = Math.ceil(top / step) * step;
+  if (hi <= lo) hi = lo + step;
+  const tail = r.max > hi;
+  const binSel = $('binSelect').value;
+  const nb = binSel === 'auto' ? Math.max(15, Math.min(60, Math.round(Math.sqrt(r.trials)))) : parseInt(binSel, 10);
+  const bw = (hi - lo) / nb;
+  const counts = new Array(nb).fill(0);
+  for (let t = 0; t < r.trials; t++) counts[binOf(r.sorted[t], lo, bw, nb)]++;
+  const maxPct = Math.max(...counts) / r.trials * 100;
+  const yStep = niceStep(maxPct / 5);
+  const yMax = Math.ceil(maxPct / yStep) * yStep || 1;
+  return { lo, hi, step, nb, bw, counts, yMax, yStep, tail };
+}
+function binOf(v, lo, bw, nb) { let b = Math.floor((v - lo) / bw); return b < 0 ? 0 : b >= nb ? nb - 1 : b; }
+
+function buildChart(counts, animating) {
+  const L = state.layout, r = state.results, N = r.trials;
+  const svg = $('histogram');
+  let g = '';
+  for (let v = 0; v <= L.yMax + 1e-9; v += L.yStep) {
+    g += `<line x1="${M.l}" x2="${HW - M.r}" y1="${hy(v)}" y2="${hy(v)}" stroke="#f1f5f9"/>`;
+    g += `<text x="${M.l - 8}" y="${hy(v) + 4}" font-size="11" fill="#94a3b8" text-anchor="end">${+v.toFixed(2)}%</text>`;
+  }
+  for (let v = L.lo; v <= L.hi + 1e-9; v += L.step) {
+    const isEnd = L.tail && v >= L.hi - 1e-9;
+    g += `<text x="${hx(v)}" y="${M.t + PLOT_H + 18}" font-size="11" fill="#64748b" text-anchor="middle">${+v.toFixed(2)}${isEnd ? '+' : ''}</text>`;
+  }
+  g += `<text x="${(M.l + HW - M.r) / 2}" y="${HH - 6}" font-size="13" font-weight="700" fill="#334155" text-anchor="middle">Project duration (${state.unit})</text>`;
+  g += `<text x="15" y="${M.t + PLOT_H / 2}" font-size="12" font-weight="700" fill="#64748b" text-anchor="middle" transform="rotate(-90 15 ${M.t + PLOT_H / 2})">% of trials</text>`;
+
+  let bars = '';
+  for (let b = 0; b < L.nb; b++) {
+    const x0 = hx(L.lo + b * L.bw), x1 = hx(L.lo + (b + 1) * L.bw);
+    const yTop = hy(counts[b] / N * 100);
+    bars += `<rect class="bar" data-mid="${L.lo + (b + 0.5) * L.bw}" x="${x0 + 0.6}" y="${yTop}" width="${Math.max(0.6, x1 - x0 - 1.2)}" height="${M.t + PLOT_H - yTop}" rx="2" fill="${animating ? '#818cf8' : '#cbd5e1'}"/>`;
+  }
+
+  let cdf = '';
+  if (!animating && $('cdfToggle').checked) {
+    let cum = 0;
+    const pts = [`${hx(L.lo)},${hyC(0)}`];
+    for (let b = 0; b < L.nb; b++) { cum += counts[b] / N * 100; pts.push(`${hx(L.lo + (b + 1) * L.bw)},${hyC(cum)}`); }
+    cdf += `<polyline points="${pts.join(' ')}" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-dasharray="5 3" opacity="0.65"/>`;
+    for (let v = 0; v <= 100; v += 25) cdf += `<text x="${HW - M.r + 8}" y="${hyC(v) + 4}" font-size="11" fill="#64748b">${v}%</text>`;
+    cdf += `<text x="${HW - 12}" y="${M.t + PLOT_H / 2}" font-size="12" font-weight="700" fill="#64748b" text-anchor="middle" transform="rotate(90 ${HW - 12} ${M.t + PLOT_H / 2})">Cumulative %</text>`;
+  }
+
+  const live = animating ? `
+    <g id="live">
+      <line id="liveMean" y1="${M.t}" y2="${M.t + PLOT_H}" stroke="#0f172a" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <text id="liveMeanLab" y="${M.t - 6}" font-size="11" font-weight="800" fill="#0f172a" text-anchor="middle">mean</text>
+      <rect x="${HW - M.r - 190}" y="${M.t + 6}" width="186" height="46" rx="10" fill="#0f172a" opacity="0.9"/>
+      <text x="${HW - M.r - 177}" y="${M.t + 24}" font-size="11" fill="#c7d2fe" font-weight="700">TRIALS SIMULATED</text>
+      <text id="liveCount" x="${HW - M.r - 177}" y="${M.t + 44}" font-size="17" fill="#fff" font-weight="900">0</text>
+    </g>` : '';
+
+  // Green copy of the bars, clipped to the selected interval (so bars split exactly at the markers)
+  const greenBars = animating ? '' : `<g clip-path="url(#selClip)">${bars.replace(/fill="#cbd5e1"/g, 'fill="#16a34a"')}</g>`;
+  svg.innerHTML = `
+    <defs><clipPath id="selClip"><rect id="selClipRect" x="0" y="0" width="0" height="${HH}"/></clipPath></defs>
+    <g>${g}</g>
+    <rect id="shade" y="${M.t}" height="${PLOT_H}" fill="#16a34a" opacity="0"/>
+    <g id="bars">${bars}</g>
+    ${greenBars}
+    <line x1="${M.l}" x2="${HW - M.r}" y1="${M.t + PLOT_H}" y2="${M.t + PLOT_H}" stroke="#475569" stroke-width="1.5"/>
+    <g>${cdf}</g>
+    ${live}
+    ${animating ? '' : markerSvg('a') + markerSvg('b')}
+  `;
+  state.bars = Array.from(svg.querySelectorAll('.bar'));
+  if (!animating) updateMarkers();
+}
+
+function markerSvg(which) {
+  const lab = which === 'a' ? 'Min' : 'Max';
+  return `
+    <g id="marker-${which}" class="marker-handle parked" data-marker="${which}" tabindex="0" role="slider" aria-label="${lab} marker">
+      <line class="hit placed-only" y1="${M.t - 30}" y2="${GRIP_Y}" stroke="transparent" stroke-width="20"/>
+      <line class="line placed-only" y1="${M.t - 8}" y2="${GRIP_Y - 12}" stroke="#15803d" stroke-width="2.5"/>
+      <rect class="tag placed-only" y="${M.t - 32}" width="86" height="24" rx="8" fill="#15803d"/>
+      <text class="lab placed-only" y="${M.t - 15.5}" font-size="12" font-weight="800" fill="#fff" text-anchor="middle"></text>
+      <g class="grip">
+        <rect class="grip-hit" x="-22" y="-22" width="44" height="42" fill="transparent"/>
+        <path class="grip-shape" d="M0,-14 L9,-5 L16,-5 Q18,-5 18,-3 L18,10 Q18,12 16,12 L-16,12 Q-18,12 -18,10 L-18,-3 Q-18,-5 -16,-5 L-9,-5 Z" fill="#16a34a" stroke="#fff" stroke-width="1.5"/>
+        <text y="7" font-size="10" font-weight="900" fill="#fff" text-anchor="middle">${lab.toUpperCase()}</text>
+      </g>
+    </g>`;
+}
+
+/* ---------- Animation: watch the distribution build up ---------- */
+const ANIM_MS = 2600;
+
+function startAnimation() {
+  const r = state.results;
+  state.layout = computeLayout(r);
+  $('results').classList.remove('hidden');
+  $('resultsMeta').textContent = `${r.trials.toLocaleString()} trials · ${state.unit}`;
+  ['insight', 'probPanel', 'pills'].forEach(id => $(id).classList.add('dim'));
+  $('kMedian').innerHTML = '…';
+  $('pills').innerHTML = '';
+  $('runBtn').disabled = true;
+  $('skipBtn').classList.remove('hidden');
+  $('binSelect').disabled = true;
+  $('trialSeg').querySelectorAll('button').forEach(b => b.disabled = true);
+  buildChart(new Array(state.layout.nb).fill(0), true);
+  $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  const L = state.layout, N = r.trials, T = r.raw;
+  const counts = new Array(L.nb).fill(0);
+  let shown = 0, sum = 0, sq = 0, mn = Infinity, mx = -Infinity;
+  const token = { skip: false, cancelled: false };
+  state.anim = token;
+  const t0 = performance.now();
+
+  function frame(now) {
+    if (token.cancelled) return;
+    const p = token.skip ? 1 : Math.min(1, (now - t0) / ANIM_MS);
+    const target = Math.round(N * p * p);   // starts slowly, then speeds up
+    for (; shown < target; shown++) {
+      const v = T[shown];
+      counts[binOf(v, L.lo, L.bw, L.nb)]++;
+      sum += v; sq += v * v;
+      if (v < mn) mn = v;
+      if (v > mx) mx = v;
+    }
+    for (let b = 0; b < L.nb; b++) {
+      const yTop = hy(counts[b] / N * 100);
+      state.bars[b].setAttribute('y', yTop);
+      state.bars[b].setAttribute('height', M.t + PLOT_H - yTop);
+    }
+    if (shown > 0) {
+      const m = sum / shown;
+      const sd = shown > 1 ? Math.sqrt(Math.max(0, (sq - sum * sum / shown) / (shown - 1))) : 0;
+      $('liveCount').textContent = `${shown.toLocaleString()} / ${N.toLocaleString()}`;
+      $('liveMean').setAttribute('x1', hx(m)); $('liveMean').setAttribute('x2', hx(m));
+      $('liveMeanLab').setAttribute('x', hx(m));
+      $('kMean').innerHTML = `${fmt(m)}<small>${state.unit}</small>`;
+      $('kSd').innerHTML = `${fmt(sd)}<small>${state.unit}</small>`;
+      $('kRange').innerHTML = `${fmt(mx - mn)}<small>${state.unit}</small>`;
+    }
+    if (p < 1) requestAnimationFrame(frame);
+    else finishAnimation();
+  }
+  requestAnimationFrame(frame);
+}
+
+function endAnimationUi() {
+  state.anim = null;
+  $('runBtn').disabled = false;
+  $('skipBtn').classList.add('hidden');
+  $('binSelect').disabled = false;
+  $('trialSeg').querySelectorAll('button').forEach(b => b.disabled = false);
+  ['insight', 'probPanel', 'pills'].forEach(id => $(id).classList.remove('dim'));
+}
+
+function finishAnimation() {
+  endAnimationUi();
+  renderResults();
+}
+
+/* ---------- Full results ---------- */
+function renderResults() {
+  const r = state.results;
+  if (!r) return;
+  const u = state.unit;
+  state.layout = computeLayout(r);
+  $('results').classList.remove('hidden');
+  $('resultsMeta').textContent = `${r.trials.toLocaleString()} trials · ${u}`;
+
+  $('kMean').innerHTML = `${fmt(r.mean)}<small>${u}</small>`;
+  $('kMedian').innerHTML = `${fmt(r.median)}<small>${u}</small>`;
+  $('kSd').innerHTML = `${fmt(r.sd)}<small>${u}</small>`;
+  $('kRange').innerHTML = `${fmt(r.max - r.min)}<small>${u}</small>`;
+
+  const pills = [
+    ['Variance', fmt(r.variance)], ['Min', fmt(r.min)], ['Max', fmt(r.max)],
+    ['5th pct', fmt(quantile(r.sorted, 0.05))], ['25th pct', fmt(quantile(r.sorted, 0.25))],
+    ['75th pct', fmt(quantile(r.sorted, 0.75))], ['95th pct', fmt(quantile(r.sorted, 0.95))],
+    ['Skewness', fmt(r.skew)]
+  ];
+  $('pills').innerHTML = pills.map(([k, v]) => `<span class="pill">${k}<b>${v}</b></span>`).join('');
+
+  const pDet = fractionBelow(r.sorted, r.detProj, true);
+  $('insightText').innerHTML = `
+    <div class="compare">
+      <span>Plan with average times: ${fmt(r.detProj)} ${u}</span>
+      <span>Chance to finish by then: ${pct(pDet)}</span>
+      <span>Simulated average: ${fmt(r.mean)} ${u}</span>
+    </div>
+    When paths merge, the project waits for the slowest one, so planning with averages usually underestimates.`;
+
+
+  buildChart(state.layout.counts, false);
+}
+
+// state.a = minimum, state.b = maximum; null means "not set" (marker parked and blinking off the scale)
+function updateMarkers() {
+  const r = state.results;
+  if (!r || state.anim || !$('marker-a')) return;
+  if (state.a !== null && state.b !== null && state.a > state.b) { const t = state.a; state.a = state.b; state.b = t; }
+  const a = state.a, b = state.b, L = state.layout;
+  const clampX = v => hx(Math.max(L.lo, Math.min(L.hi, v)));
+  const set = (which, v) => {
+    const g = $('marker-' + which);
+    const parked = v === null;
+    g.classList.toggle('parked', parked);
+    // Parked: just outside the ends of the scale. Placed: at its value.
+    const px = parked ? (which === 'a' ? M.l - 30 : HW - M.r + 30) : clampX(v);
+    g.querySelector('.grip').setAttribute('transform', `translate(${px},${GRIP_Y})`);
+    g.querySelectorAll('line').forEach(l => { l.setAttribute('x1', px); l.setAttribute('x2', px); });
+    const tagX = which === 'a' ? px - 86 : px;   // Min label left of its line, Max right: never overlap
+    g.querySelector('.tag').setAttribute('x', tagX);
+    const lab = g.querySelector('.lab');
+    lab.setAttribute('x', tagX + 43);
+    lab.textContent = parked ? '' : `${which === 'a' ? 'Min' : 'Max'} = ${fmt(v, 1)}`;
+    if (parked) g.removeAttribute('aria-valuenow'); else g.setAttribute('aria-valuenow', v);
+  };
+  set('a', a);
+  set('b', b);
+
+  const anySet = a !== null || b !== null;
+  const shade = $('shade');
+  const clip = $('selClipRect');
+  if (anySet) {
+    const x1 = a === null ? M.l : clampX(a), x2 = b === null ? HW - M.r : clampX(b);
+    shade.setAttribute('x', x1);
+    shade.setAttribute('width', Math.max(0, x2 - x1));
+    shade.setAttribute('opacity', 0.1);
+    clip.setAttribute('x', x1);
+    clip.setAttribute('width', Math.max(0, x2 - x1));
+  } else {
+    shade.setAttribute('opacity', 0);
+    clip.setAttribute('width', 0);
+  }
+
+  // Probabilities (counted from every trial, not from the bars)
+  const below = a === null ? 0 : fractionBelow(r.sorted, a, false);
+  const atMostB = b === null ? 1 : fractionBelow(r.sorted, b, true);
+  const main = $('probMain');
+  main.classList.toggle('empty', !anySet);
+  if (!anySet) {
+    $('pBetweenLabel').textContent = 'Probability in your interval';
+    $('pBetween').textContent = '–';
+    $('probHint').classList.remove('hidden');
+  } else {
+    $('pBetweenLabel').textContent =
+      a !== null && b !== null ? `P(${fmt(a, 1)} ≤ duration ≤ ${fmt(b, 1)})`
+      : a !== null ? `P(duration ≥ ${fmt(a, 1)})` : `P(duration ≤ ${fmt(b, 1)})`;
+    $('pBetween').textContent = pct(Math.max(0, atMostB - below));
+    $('probHint').classList.add('hidden');
+  }
+  $('belowText').innerHTML = `Below minimum: <b>${a === null ? '–' : pct(below)}</b>`;
+  $('aboveText').innerHTML = `Above maximum: <b>${b === null ? '–' : pct(1 - atMostB)}</b>`;
+  if (document.activeElement !== $('minInput')) $('minInput').value = a === null ? '' : fmt(a, 1);
+  if (document.activeElement !== $('maxInput')) $('maxInput').value = b === null ? '' : fmt(b, 1);
+}
+
+/* ---------- Marker dragging, keys, typed values ---------- */
+let dragging = null;
+$('histogram').addEventListener('pointerdown', e => {
+  const g = e.target.closest('[data-marker]');
+  if (!g) return;
+  dragging = g.dataset.marker;
+  g.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+$('histogram').addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const svg = $('histogram');
+  const pt = svg.createSVGPoint();
+  pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  const L = state.layout;
+  const v = round1(Math.max(L.lo, Math.min(L.hi, hxInv(p.x))));
+  if (dragging === 'a') state.a = state.b === null ? v : Math.min(v, state.b);
+  else state.b = state.a === null ? v : Math.max(v, state.a);
+  updateMarkers();
+});
+const endDrag = () => { dragging = null; };
+$('histogram').addEventListener('pointerup', endDrag);
+$('histogram').addEventListener('pointercancel', endDrag);
+
+$('histogram').addEventListener('keydown', e => {
+  const g = e.target.closest('[data-marker]');
+  if (!g || !state.results) return;
+  const stepV = e.shiftKey ? 1 : 0.1;
+  const d = (e.key === 'ArrowRight' || e.key === 'ArrowUp') ? stepV : (e.key === 'ArrowLeft' || e.key === 'ArrowDown') ? -stepV : 0;
+  if (!d) return;
+  e.preventDefault();
+  const which = g.dataset.marker, L = state.layout;
+  const start = state[which] !== null ? state[which] : (which === 'a' ? L.lo : L.hi);
+  const v = round1(Math.max(L.lo, Math.min(L.hi, start + d)));
+  if (which === 'a') state.a = state.b === null ? v : Math.min(v, state.b);
+  else state.b = state.a === null ? v : Math.max(v, state.a);
+  updateMarkers();
+});
+
+// Typed Minimum / Maximum. An empty box means "no limit" and parks that marker again.
+[['minInput', 'a'], ['maxInput', 'b']].forEach(([id, key]) => {
+  $(id).addEventListener('input', e => {
+    const txt = e.target.value.trim();
+    const v = txt === '' ? null : parseFloat(txt);
+    if (txt !== '' && Number.isNaN(v)) return;
+    state[key] = v;
+    // Wait for the box to lose focus before swapping a minimum that is above the maximum
+    if (state.a === null || state.b === null || state.a <= state.b) updateMarkers();
+  });
+  $(id).addEventListener('change', () => updateMarkers());
+});
+$('moreToggle').addEventListener('change', e => $('pills').classList.toggle('hidden', !e.target.checked));
+$('binSelect').addEventListener('change', () => { if (state.results && !state.anim) renderResults(); });
+$('cdfToggle').addEventListener('change', () => { if (state.results && !state.anim) buildChart(state.layout.counts, false); });
+
+/* =========================================================
+   Start
+   ========================================================= */
+renderTable();
+</script>
+</body>
+</html>
